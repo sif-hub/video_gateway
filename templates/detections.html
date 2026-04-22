@@ -1,0 +1,170 @@
+{% extends "base.html" %}
+{% load humanize %}
+
+{% block title %}Détections{% endblock %}
+{% block page_title %}Détections{% endblock %}
+
+{% block content %}
+
+<!-- ── Filtres ──────────────────────────────────────────────────── -->
+<div class="filter-bar">
+  <form method="get" class="filter-form" id="filterForm">
+    <div class="filter-group">
+      <label class="filter-label">Recherche</label>
+      <input type="text" name="q" value="{{ recherche }}" class="filter-input" placeholder="Plaque, personne, caméra…">
+    </div>
+    <div class="filter-group">
+      <label class="filter-label">Type</label>
+      <select name="type" class="filter-select" onchange="this.form.submit()">
+        <option value="">Tous</option>
+        <option value="MATRICULE" {% if type_filtre == 'MATRICULE' %}selected{% endif %}>Matricule</option>
+        <option value="HUMAIN" {% if type_filtre == 'HUMAIN' %}selected{% endif %}>Humain</option>
+        <option value="VISAGE" {% if type_filtre == 'VISAGE' %}selected{% endif %}>Visage</option>
+      </select>
+    </div>
+    <div class="filter-group">
+      <label class="filter-label">Caméra</label>
+      <select name="camera" class="filter-select" onchange="this.form.submit()">
+        <option value="">Toutes</option>
+        {% for cam in cameras %}
+        <option value="{{ cam.pk }}" {% if camera_filtre == cam.pk|stringformat:"i" %}selected{% endif %}>{{ cam.nom }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="filter-group">
+      <label class="filter-label">Du</label>
+      <input type="date" name="date_debut" value="{{ date_debut }}" class="filter-input">
+    </div>
+    <div class="filter-group">
+      <label class="filter-label">Au</label>
+      <input type="date" name="date_fin" value="{{ date_fin }}" class="filter-input">
+    </div>
+    <div class="filter-group">
+      <label class="filter-label">Confiance min.</label>
+      <select name="confiance_min" class="filter-select" onchange="this.form.submit()">
+        <option value="">Tous</option>
+        <option value="50" {% if confiance_min == '50' %}selected{% endif %}>≥ 50%</option>
+        <option value="70" {% if confiance_min == '70' %}selected{% endif %}>≥ 70%</option>
+        <option value="85" {% if confiance_min == '85' %}selected{% endif %}>≥ 85%</option>
+        <option value="95" {% if confiance_min == '95' %}selected{% endif %}>≥ 95%</option>
+      </select>
+    </div>
+    <div class="filter-actions">
+      <button type="submit" class="btn btn--primary btn--sm">Filtrer</button>
+      <a href="{% url 'detections' %}" class="btn btn--ghost btn--sm">Effacer</a>
+    </div>
+  </form>
+</div>
+
+<div class="table-header">
+  <span class="table-count">{{ nb_total|intcomma }} résultat{{ nb_total|pluralize }}</span>
+  <span class="table-page-info">Page {{ page_obj.number }} / {{ page_obj.paginator.num_pages }}</span>
+</div>
+
+<!-- ── Table ────────────────────────────────────────────────────── -->
+<div class="table-wrap">
+  <table class="data-table">
+    <thead>
+      <tr>
+        <th>ID</th>
+        <th>Type</th>
+        <th>Caméra</th>
+        <th>Détail</th>
+        <th>Confiance</th>
+        <th>Horodatage</th>
+        <th>Statut</th>
+        <th></th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for det in page_obj %}
+      <tr class="{% if det.type_detection == 'MATRICULE' and det.info_matricule.est_liste_noire %}row--danger{% endif %}">
+        <td class="td-id mono">#{{ det.pk }}</td>
+        <td>
+          <span class="badge badge--{{ det.type_detection|lower }}">
+            {% if det.type_detection == 'MATRICULE' %}
+            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 7V5a2 2 0 0 0-4 0v2"/></svg>
+            {% elif det.type_detection == 'HUMAIN' %}
+            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+            {% else %}
+            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M20 21a8 8 0 1 0-16 0"/></svg>
+            {% endif %}
+            {{ det.get_type_detection_display }}
+          </span>
+        </td>
+        <td class="td-cam">
+          {% if det.camera %}
+          <span class="cam-dot cam-dot--{{ det.camera.statut|lower }} cam-dot--sm"></span>
+          {{ det.camera.nom }}
+          {% else %}
+          <span class="muted">—</span>
+          {% endif %}
+        </td>
+        <td class="td-detail">
+          {% if det.type_detection == 'MATRICULE' and det.info_matricule %}
+            <span class="plate-chip {% if det.info_matricule.est_liste_noire %}plate-chip--danger{% elif det.info_matricule.est_liste_blanche %}plate-chip--ok{% endif %}">
+              {{ det.info_matricule.numero_plaque }}
+            </span>
+            {% if det.info_matricule.est_liste_noire %}<span class="flag flag--sm flag--danger">LISTE NOIRE</span>{% endif %}
+          {% elif det.type_detection == 'VISAGE' and det.info_visage %}
+            {% if det.info_visage.est_connu %}
+              <span class="person-chip person-chip--known">{{ det.info_visage.identifiant_personne }}</span>
+            {% else %}
+              <span class="person-chip">Inconnu</span>
+            {% endif %}
+            {% if det.info_visage.port_masque %}<span class="flag flag--sm flag--amber">MASQUE</span>{% endif %}
+          {% else %}
+            <span class="muted">Détection générale</span>
+          {% endif %}
+        </td>
+        <td>
+          <div class="conf-bar">
+            <div class="conf-bar__fill conf-bar__fill--{{ det.niveau_confiance }}" style="width: {{ det.confiance_pct }}%"></div>
+          </div>
+          <span class="conf-val conf--{{ det.niveau_confiance }}">{{ det.confiance_pct }}%</span>
+        </td>
+        <td class="td-time mono">
+          <span class="date-part">{{ det.horodatage|date:"d/m/Y" }}</span>
+          <span class="time-part">{{ det.horodatage|date:"H:i:s" }}</span>
+        </td>
+        <td>
+          {% if det.alertes.exists %}
+          <span class="flag flag--sm flag--red">ALERTE</span>
+          {% else %}
+          <span class="flag flag--sm flag--muted">OK</span>
+          {% endif %}
+        </td>
+        <td>
+          <a href="{% url 'detection_detail' det.pk %}" class="row-action">Détail →</a>
+        </td>
+      </tr>
+      {% empty %}
+      <tr>
+        <td colspan="8" class="td-empty">
+          <div class="empty-state-inline">
+            <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1">
+              <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+            </svg>
+            Aucune détection ne correspond aux critères.
+          </div>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<!-- ── Pagination ───────────────────────────────────────────────── -->
+{% if page_obj.has_other_pages %}
+<div class="pagination">
+  {% if page_obj.has_previous %}
+  <a href="?page={{ page_obj.previous_page_number }}&type={{ type_filtre }}&camera={{ camera_filtre }}&date_debut={{ date_debut }}&date_fin={{ date_fin }}&confiance_min={{ confiance_min }}&q={{ recherche }}" class="page-btn">← Précédent</a>
+  {% endif %}
+  <span class="page-indicator">{{ page_obj.number }} / {{ page_obj.paginator.num_pages }}</span>
+  {% if page_obj.has_next %}
+  <a href="?page={{ page_obj.next_page_number }}&type={{ type_filtre }}&camera={{ camera_filtre }}&date_debut={{ date_debut }}&date_fin={{ date_fin }}&confiance_min={{ confiance_min }}&q={{ recherche }}" class="page-btn">Suivant →</a>
+  {% endif %}
+</div>
+{% endif %}
+
+{% endblock %}

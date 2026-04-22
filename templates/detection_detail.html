@@ -1,0 +1,175 @@
+{% extends "base.html" %}
+
+{% block title %}Détection #{{ detection.pk }}{% endblock %}
+{% block page_title %}Détection #{{ detection.pk }}{% endblock %}
+
+{% block breadcrumb %}
+<nav class="breadcrumb">
+  <a href="{% url 'detections' %}">← Retour aux détections</a>
+</nav>
+{% endblock %}
+
+{% block content %}
+
+<div class="detail-layout">
+
+  <!-- ── Colonne gauche : infos principales ── -->
+  <div class="detail-main">
+
+    <div class="detail-card">
+      <div class="detail-card__header">
+        <span class="badge badge--{{ detection.type_detection|lower }} badge--lg">
+          {{ detection.get_type_detection_display }}
+        </span>
+        <span class="detail-timestamp mono">{{ detection.horodatage|date:"d/m/Y à H:i:s" }}</span>
+      </div>
+
+      <div class="detail-fields">
+        <div class="detail-field">
+          <span class="detail-field__lbl">Caméra source</span>
+          <span class="detail-field__val">
+            {% if detection.camera %}
+            <span class="cam-dot cam-dot--{{ detection.camera.statut|lower }}"></span>
+            {{ detection.camera.nom }}
+            <span class="muted">({{ detection.camera.emplacement }})</span>
+            {% else %}—{% endif %}
+          </span>
+        </div>
+
+        <div class="detail-field">
+          <span class="detail-field__lbl">Score de confiance</span>
+          <span class="detail-field__val">
+            <div class="conf-bar conf-bar--lg">
+              <div class="conf-bar__fill conf-bar__fill--{{ detection.niveau_confiance }}" style="width: {{ detection.confiance_pct }}%"></div>
+            </div>
+            <span class="conf-val conf--{{ detection.niveau_confiance }}">{{ detection.confiance_pct }}%</span>
+            <span class="conf-label">({{ detection.niveau_confiance }})</span>
+          </span>
+        </div>
+
+        {% if detection.boite_englobante %}
+        <div class="detail-field">
+          <span class="detail-field__lbl">Zone détectée</span>
+          <span class="detail-field__val mono text-sm">
+            x={{ detection.boite_englobante.x }}  y={{ detection.boite_englobante.y }}
+            — {{ detection.boite_englobante.largeur }}×{{ detection.boite_englobante.hauteur }} px
+          </span>
+        </div>
+        {% endif %}
+
+        {% if detection.metadata %}
+        <div class="detail-field">
+          <span class="detail-field__lbl">Métadonnées</span>
+          <pre class="detail-json">{{ detection.metadata|pprint }}</pre>
+        </div>
+        {% endif %}
+      </div>
+    </div>
+
+    <!-- ── Données spécifiques selon le type ── -->
+    {% if detection.type_detection == 'MATRICULE' and detection.info_matricule %}
+    {% with m=detection.info_matricule %}
+    <div class="detail-card detail-card--typed">
+      <h3 class="detail-card__section-title">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 7V5a2 2 0 0 0-4 0v2"/></svg>
+        Informations matricule
+      </h3>
+      <div class="plate-display {% if m.est_liste_noire %}plate-display--danger{% elif m.est_liste_blanche %}plate-display--ok{% endif %}">
+        <span class="plate-number">{{ m.numero_plaque }}</span>
+        <span class="plate-country">{{ m.code_pays }}</span>
+      </div>
+      <div class="detail-fields">
+        <div class="detail-field">
+          <span class="detail-field__lbl">Liste noire</span>
+          <span class="detail-field__val">{% if m.est_liste_noire %}<span class="flag flag--danger">OUI</span>{% else %}<span class="flag flag--muted">Non</span>{% endif %}</span>
+        </div>
+        <div class="detail-field">
+          <span class="detail-field__lbl">Liste blanche</span>
+          <span class="detail-field__val">{% if m.est_liste_blanche %}<span class="flag flag--ok">OUI</span>{% else %}<span class="flag flag--muted">Non</span>{% endif %}</span>
+        </div>
+        {% if m.proprietaire %}<div class="detail-field"><span class="detail-field__lbl">Propriétaire</span><span class="detail-field__val">{{ m.proprietaire }}</span></div>{% endif %}
+        {% if m.modele_vehicule %}<div class="detail-field"><span class="detail-field__lbl">Véhicule</span><span class="detail-field__val">{{ m.modele_vehicule }}{% if m.couleur_vehicule %} — {{ m.couleur_vehicule }}{% endif %}</span></div>{% endif %}
+      </div>
+    </div>
+    {% endwith %}
+
+    {% elif detection.type_detection == 'VISAGE' and detection.info_visage %}
+    {% with v=detection.info_visage %}
+    <div class="detail-card detail-card--typed">
+      <h3 class="detail-card__section-title">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M20 21a8 8 0 1 0-16 0"/></svg>
+        Informations visage
+      </h3>
+      <div class="detail-fields">
+        <div class="detail-field">
+          <span class="detail-field__lbl">Identité</span>
+          <span class="detail-field__val">
+            {% if v.est_connu %}<span class="person-chip person-chip--known">{{ v.identifiant_personne }}</span>
+            {% else %}<span class="person-chip">Inconnu</span>{% endif %}
+          </span>
+        </div>
+        {% if v.age_estime %}<div class="detail-field"><span class="detail-field__lbl">Âge estimé</span><span class="detail-field__val">~{{ v.age_estime }} ans</span></div>{% endif %}
+        <div class="detail-field">
+          <span class="detail-field__lbl">Genre estimé</span>
+          <span class="detail-field__val">{{ v.get_genre_estime_display }}</span>
+        </div>
+        <div class="detail-field">
+          <span class="detail-field__lbl">Port du masque</span>
+          <span class="detail-field__val">{% if v.port_masque %}<span class="flag flag--amber">Oui</span>{% else %}Non{% endif %}</span>
+        </div>
+      </div>
+    </div>
+    {% endwith %}
+    {% endif %}
+
+  </div>
+
+  <!-- ── Colonne droite : alertes + détections proches ── -->
+  <div class="detail-side">
+
+    {% if alertes %}
+    <div class="detail-card">
+      <h3 class="detail-card__section-title">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+        Alertes liées ({{ alertes.count }})
+      </h3>
+      {% for a in alertes %}
+      <div class="side-alert side-alert--{{ a.niveau|lower }}">
+        <span class="level-badge level-badge--{{ a.niveau|lower }} level-badge--xs">{{ a.get_niveau_display }}</span>
+        <p class="side-alert__title">{{ a.titre }}</p>
+        <p class="side-alert__time mono">{{ a.cree_le|date:"d/m H:i" }}</p>
+      </div>
+      {% endfor %}
+    </div>
+    {% endif %}
+
+    {% if detections_voisines %}
+    <div class="detail-card">
+      <h3 class="detail-card__section-title">Détections voisines (±5 min)</h3>
+      {% for d in detections_voisines %}
+      <a href="{% url 'detection_detail' d.pk %}" class="neighbor-item">
+        <span class="badge badge--{{ d.type_detection|lower }} badge--xs">{{ d.get_type_detection_display }}</span>
+        <span class="neighbor-time mono">{{ d.horodatage|date:"H:i:s" }}</span>
+        <span class="conf-val conf--{{ d.niveau_confiance }} text-xs">{{ d.confiance_pct }}%</span>
+      </a>
+      {% endfor %}
+    </div>
+    {% endif %}
+
+    <div class="detail-card">
+      <h3 class="detail-card__section-title">Actions</h3>
+      <div class="action-buttons">
+        <a href="{% url 'detections' %}?camera={{ detection.camera_id }}" class="btn btn--ghost btn--sm btn--block">
+          Autres détections de cette caméra
+        </a>
+        <a href="{% url 'detections' %}?type={{ detection.type_detection }}" class="btn btn--ghost btn--sm btn--block">
+          Toutes les détections de type {{ detection.get_type_detection_display }}
+        </a>
+      </div>
+    </div>
+
+  </div>
+
+</div>
+
+{% endblock %}

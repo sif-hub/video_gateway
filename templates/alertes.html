@@ -1,0 +1,150 @@
+{% extends "base.html" %}
+{% load humanize %}
+
+{% block title %}Alertes{% endblock %}
+{% block page_title %}Alertes{% endblock %}
+
+{% block content %}
+
+<!-- ── Statistiques alertes ─────────────────────────────────────── -->
+<div class="alert-stats">
+  <div class="alert-stat-item">
+    <span class="alert-stat-num">{{ stats.total }}</span>
+    <span class="alert-stat-lbl">Total</span>
+  </div>
+  <div class="alert-stat-item alert-stat-item--red">
+    <span class="alert-stat-num">{{ stats.non_lues }}</span>
+    <span class="alert-stat-lbl">Non lues</span>
+  </div>
+  <div class="alert-stat-item alert-stat-item--crit">
+    <span class="alert-stat-num">{{ stats.critiques }}</span>
+    <span class="alert-stat-lbl">Critiques</span>
+  </div>
+  <div class="alert-stat-item alert-stat-item--amber">
+    <span class="alert-stat-num">{{ stats.elevees }}</span>
+    <span class="alert-stat-lbl">Élevées</span>
+  </div>
+</div>
+
+<!-- ── Toolbar ──────────────────────────────────────────────────── -->
+<div class="toolbar">
+  <div class="toolbar__left">
+    <form method="get" class="filter-inline">
+      <select name="niveau" class="filter-select filter-select--sm" onchange="this.form.submit()">
+        <option value="">Tous niveaux</option>
+        <option value="INFO" {% if niveau_filtre == 'INFO' %}selected{% endif %}>Information</option>
+        <option value="AVERT" {% if niveau_filtre == 'AVERT' %}selected{% endif %}>Avertissement</option>
+        <option value="ELEVE" {% if niveau_filtre == 'ELEVE' %}selected{% endif %}>Élevé</option>
+        <option value="CRIT" {% if niveau_filtre == 'CRIT' %}selected{% endif %}>Critique</option>
+      </select>
+      <select name="statut" class="filter-select filter-select--sm" onchange="this.form.submit()">
+        <option value="">Tous statuts</option>
+        <option value="non_lues" {% if statut_filtre == 'non_lues' %}selected{% endif %}>Non lues</option>
+        <option value="lues" {% if statut_filtre == 'lues' %}selected{% endif %}>Lues</option>
+      </select>
+    </form>
+  </div>
+  <div class="toolbar__right">
+    {% if stats.non_lues > 0 %}
+    <form method="post" action="{% url 'tout_marquer_lu' %}">
+      {% csrf_token %}
+      <button type="submit" class="btn btn--ghost btn--sm">
+        Tout marquer comme lu ({{ stats.non_lues }})
+      </button>
+    </form>
+    {% endif %}
+  </div>
+</div>
+
+<!-- ── Liste des alertes ────────────────────────────────────────── -->
+<div class="alert-list">
+  {% for alerte in page_obj %}
+  <div class="alert-item alert-item--{{ alerte.niveau|lower }} {% if alerte.est_lue %}alert-item--lue{% endif %}" id="alerte-{{ alerte.pk }}">
+
+    <div class="alert-item__level">
+      <span class="level-badge level-badge--{{ alerte.niveau|lower }}">
+        {% if alerte.niveau == 'CRIT' %}
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+          <path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/>
+          <line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>
+        </svg>
+        {% elif alerte.niveau == 'ELEVE' %}
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+          <circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>
+        </svg>
+        {% elif alerte.niveau == 'AVERT' %}
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+          <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/>
+        </svg>
+        {% else %}
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+          <circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/>
+        </svg>
+        {% endif %}
+        {{ alerte.get_niveau_display }}
+      </span>
+      {% if not alerte.est_lue %}<span class="unread-dot"></span>{% endif %}
+    </div>
+
+    <div class="alert-item__content">
+      <p class="alert-item__title">{{ alerte.titre }}</p>
+      <p class="alert-item__message">{{ alerte.message }}</p>
+      <div class="alert-item__meta">
+        <span class="meta-time mono">{{ alerte.cree_le|date:"d/m/Y H:i:s" }}</span>
+        {% if alerte.detection.camera %}
+        <span class="meta-sep">·</span>
+        <span class="meta-cam">{{ alerte.detection.camera.nom }}</span>
+        {% endif %}
+        <span class="meta-sep">·</span>
+        <a href="{% url 'detection_detail' alerte.detection.pk %}" class="meta-link">Voir détection #{{ alerte.detection.pk }}</a>
+      </div>
+    </div>
+
+    <div class="alert-item__actions">
+      {% if not alerte.est_lue %}
+      <form method="post" action="{% url 'marquer_lue' alerte.pk %}">
+        {% csrf_token %}
+        <button type="submit" class="btn btn--ghost btn--xs mark-read-btn" data-id="{{ alerte.pk }}">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+            <polyline points="20 6 9 17 4 12"/>
+          </svg>
+          Marquer lue
+        </button>
+      </form>
+      {% else %}
+      <span class="read-check">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+          <polyline points="20 6 9 17 4 12"/>
+        </svg>
+        Traitée
+      </span>
+      {% endif %}
+    </div>
+
+  </div>
+  {% empty %}
+  <div class="empty-state">
+    <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1">
+      <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/>
+    </svg>
+    <p>Aucune alerte{% if niveau_filtre or statut_filtre %} pour ces filtres{% endif %}.</p>
+    {% if niveau_filtre or statut_filtre %}
+    <a href="{% url 'alertes' %}" class="btn btn--ghost">Réinitialiser les filtres</a>
+    {% endif %}
+  </div>
+  {% endfor %}
+</div>
+
+{% if page_obj.has_other_pages %}
+<div class="pagination">
+  {% if page_obj.has_previous %}
+  <a href="?page={{ page_obj.previous_page_number }}&niveau={{ niveau_filtre }}&statut={{ statut_filtre }}" class="page-btn">← Précédent</a>
+  {% endif %}
+  <span class="page-indicator">{{ page_obj.number }} / {{ page_obj.paginator.num_pages }}</span>
+  {% if page_obj.has_next %}
+  <a href="?page={{ page_obj.next_page_number }}&niveau={{ niveau_filtre }}&statut={{ statut_filtre }}" class="page-btn">Suivant →</a>
+  {% endif %}
+</div>
+{% endif %}
+
+{% endblock %}
